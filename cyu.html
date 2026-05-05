@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MBF POS Khata | Milon Muri Factory</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --accent: #f43f5e;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --bg: #f8fafc;
+            --glass: rgba(255, 255, 255, 0.9);
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background: var(--bg); padding: 15px; color: #1e293b; line-height: 1.5; }
+        .container { max-width: 480px; margin: 0 auto; }
+
+        /* Dashboard */
+        .card-stats {
+            background: #1e293b; color: white; padding: 25px; border-radius: 28px;
+            margin-bottom: 20px; box-shadow: var(--shadow);
+        }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+        .stat-box { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 18px; }
+        .stat-label { font-size: 11px; text-transform: uppercase; opacity: 0.6; margin-bottom: 5px; }
+        .stat-val { font-size: 20px; font-weight: 800; }
+        .cash { color: #34d399; }
+        .credit { color: #fb7185; }
+
+        /* Main Cards */
+        .card { background: var(--glass); backdrop-filter: blur(10px); padding: 20px; border-radius: 24px; box-shadow: var(--shadow); margin-bottom: 15px; border: 1px solid #fff; }
+        h3 { font-size: 14px; margin-bottom: 15px; color: #64748b; text-transform: uppercase; }
+
+        /* Order UI */
+        .item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 15px; }
+        .item-btn { background: #fff; border: 2px solid #f1f5f9; padding: 15px 5px; border-radius: 15px; cursor: pointer; font-weight: 700; color: #64748b; transition: 0.2s; }
+        .item-btn.active { border-color: var(--primary); background: #f5f3ff; color: var(--primary); }
+
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        input { width: 100%; padding: 12px; border: 2px solid #f1f5f9; border-radius: 12px; outline: none; font-weight: 600; }
+        input:focus { border-color: var(--primary); }
+
+        .btn-add { width: 100%; background: var(--primary); color: white; padding: 15px; border: none; border-radius: 15px; font-weight: 700; cursor: pointer; }
+
+        /* Cart */
+        .cart-item { display: flex; justify-content: space-between; padding: 12px; background: #fff; border-radius: 12px; margin-bottom: 8px; border: 1px solid #f1f5f9; }
+        .cart-item b { font-size: 14px; }
+        .cart-item span { font-size: 12px; color: #94a3b8; display: block; }
+
+        /* Action Grid */
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .btn-action { padding: 14px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; }
+        .btn-wa { background: #dcfce7; color: #166534; }
+        .btn-pdf { background: #fee2e2; color: #991b1b; }
+
+        /* Modal Credit Toggle */
+        .status-toggle { display: flex; background: #f1f5f9; padding: 5px; border-radius: 12px; margin-bottom: 20px; }
+        .status-btn { flex: 1; padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 13px; color: #64748b; }
+        .status-btn.active-paid { background: var(--success); color: white; }
+        .status-btn.active-due { background: var(--warning); color: white; }
+
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+        .modal-content { background: white; padding: 25px; border-radius: 25px; width: 100%; max-width: 360px; }
+
+        /* PDF Styles */
+        #pdf-template { position: absolute; left: -9999px; width: 600px; padding: 40px; background: white; }
+        .badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
+        .badge-paid { background: #d1fae5; color: #065f46; }
+        .badge-due { background: #ffedd5; color: #9a3412; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card-stats">
+        <h3 style="color:rgba(255,255,255,0.5)">Daily Dashboard</h3>
+        <div style="font-size: 32px; font-weight: 800;">?<span id="dailyTotal">0</span></div>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">Cash Collected</div>
+                <div class="stat-val cash">?<span id="dailyCash">0</span></div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Total Credit</div>
+                <div class="stat-val credit">?<span id="dailyCredit">0</span></div>
+            </div>
+        </div>
+        <button onclick="clearHistory()" style="background:none; border:none; color:#94a3b8; font-size:10px; margin-top:15px; cursor:pointer;">RESET TODAY'S LOG</button>
+    </div>
+
+    <section class="card">
+        <h3>New Entry</h3>
+        <div class="item-grid">
+            <button class="item-btn active" data-type="10" data-gram="70" data-price="720">10/-</button>
+            <button class="item-btn" data-type="20" data-gram="140" data-price="720">20/-</button>
+            <button class="item-btn" data-type="40" data-gram="2350" data-price="650">40/-</button>
+        </div>
+        <div class="input-group">
+            <input type="number" id="qty" placeholder="Qty (Bags)" value="1">
+            <input type="number" id="customPrice" placeholder="Rate (Opt)">
+        </div>
+        <button class="btn-add" onclick="addToCart()">Add to List</button>
+    </section>
+
+    <section class="card">
+        <h3>Current Order</h3>
+        <div id="cartDisplay" style="margin-bottom: 15px;">
+            <p style="text-align: center; color: #94a3b8; font-size: 13px;">List empty</p>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding-top:10px; border-top:1px solid #f1f5f9;">
+            <span style="font-weight:700">Total:</span>
+            <h2 id="grandTotal" style="color:var(--primary)">?0</h2>
+        </div>
+        <div class="action-grid">
+            <button class="btn-action btn-wa" onclick="sendWA()">WhatsApp</button>
+            <button class="btn-action btn-pdf" onclick="openInvoiceModal()">Finalize Bill</button>
+        </div>
+    </section>
+</div>
+
+<!-- Modal -->
+<div class="modal" id="invoiceModal">
+    <div class="modal-content">
+        <h3>Final Details</h3>
+        <div class="status-toggle">
+            <button id="btnPaid" class="status-btn active-paid" onclick="setStatus('PAID')">CASH PAID</button>
+            <button id="btnDue" class="status-btn" onclick="setStatus('DUE')">ON CREDIT</button>
+        </div>
+        <input type="text" id="custName" placeholder="Customer Name" style="margin-bottom:10px;">
+        <input type="text" id="invNo" style="margin-bottom:20px;">
+        <div style="display: flex; gap: 10px;">
+            <button onclick="closeInvoiceModal()" style="flex:1; border:none; padding:12px; border-radius:12px;">Back</button>
+            <button onclick="generatePDF()" style="flex:1; border:none; background:var(--primary); color:white; padding:12px; border-radius:12px; font-weight:700;">Print PDF</button>
+        </div>
+    </div>
+</div>
+
+<!-- PDF Template -->
+<div id="pdf-template">
+    <div style="text-align: center; border-bottom: 2px solid #6366f1; padding-bottom: 10px;">
+        <h1 style="margin:0; font-size: 28px;">MILON MURI FACTORY</h1>
+        <p>Invoice / Sales Receipt</p>
+    </div>
+    <div style="display: flex; justify-content: space-between; margin: 30px 0;">
+        <div>
+            <p><strong>CUSTOMER:</strong> <span id="pdf-cust"></span></p>
+            <p><strong>DATE:</strong> <span id="pdf-date"></span></p>
+        </div>
+        <div style="text-align: right;">
+            <p><strong>INVOICE:</strong> <span id="pdf-inv"></span></p>
+            <div id="pdf-status-badge" class="badge"></div>
+        </div>
+    </div>
+    <table style="width:100%; border-collapse: collapse; margin-bottom: 20px;">
+        <thead style="background:#f8fafc;">
+            <tr>
+                <th style="padding:12px; border:1px solid #ddd; text-align:left;">Item</th>
+                <th style="padding:12px; border:1px solid #ddd;">Qty</th>
+                <th style="padding:12px; border:1px solid #ddd;">Rate</th>
+                <th style="padding:12px; border:1px solid #ddd;">Total</th>
+            </tr>
+        </thead>
+        <tbody id="pdf-items"></tbody>
+    </table>
+    <div style="text-align: right;">
+        <h2 style="font-size: 24px;">Grand Total: <span id="pdf-total"></span></h2>
+    </div>
+</div>
+
+<script>
+    let cart = [];
+    let currentStatus = 'PAID';
+    let dailyHistory = JSON.parse(localStorage.getItem('mbf_khata_history')) || { cash: 0, credit: 0, count: 0 };
+
+    updateStats();
+
+    document.querySelectorAll('.item-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.item-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+
+    function setStatus(s) {
+        currentStatus = s;
+        document.getElementById('btnPaid').className = 'status-btn ' + (s === 'PAID' ? 'active-paid' : '');
+        document.getElementById('btnDue').className = 'status-btn ' + (s === 'DUE' ? 'active-due' : '');
+    }
+
+    function addToCart() {
+        const active = document.querySelector('.item-btn.active');
+        const qty = parseFloat(document.getElementById('qty').value) || 0;
+        const rate = parseFloat(document.getElementById('customPrice').value) || parseFloat(active.dataset.price);
+        
+        if(qty <= 0) return;
+        cart.push({ desc: `${active.dataset.type}/- Bag`, qty, rate, subtotal: qty * rate });
+        renderCart();
+        document.getElementById('qty').value = 1;
+        document.getElementById('customPrice').value = '';
+    }
+
+    function renderCart() {
+        const display = document.getElementById('cartDisplay');
+        let total = 0;
+        if(cart.length === 0) { display.innerHTML = '<p style="text-align: center; color: #94a3b8; font-size: 13px;">List empty</p>'; return; }
+        
+        display.innerHTML = cart.map((i, idx) => {
+            total += i.subtotal;
+            return `<div class="cart-item">
+                <div><b>${i.qty} x ${i.desc}</b><span>Rate: ?${i.rate}</span></div>
+                <b>?${i.subtotal} <button onclick="cart.splice(${idx},1);renderCart()" style="border:none; color:red; background:none; margin-left:10px;">×</button></b>
+            </div>`;
+        }).join('');
+        document.getElementById('grandTotal').innerText = `?${total}`;
+    }
+
+    function updateStats() {
+        document.getElementById('dailyTotal').innerText = (dailyHistory.cash + dailyHistory.credit).toLocaleString();
+        document.getElementById('dailyCash').innerText = dailyHistory.cash.toLocaleString();
+        document.getElementById('dailyCredit').innerText = dailyHistory.credit.toLocaleString();
+        localStorage.setItem('mbf_khata_history', JSON.stringify(dailyHistory));
+    }
+
+    function clearHistory() { if(confirm("Clear Today's Data?")) { dailyHistory = { cash:0, credit:0, count:0 }; updateStats(); } }
+
+    function openInvoiceModal() {
+        if(cart.length === 0) return;
+        document.getElementById('invoiceModal').style.display = 'flex';
+        document.getElementById('invNo').value = 'MBF-' + (dailyHistory.count + 1).toString().padStart(3, '0');
+    }
+
+    function closeInvoiceModal() { document.getElementById('invoiceModal').style.display = 'none'; }
+
+    function generatePDF() {
+        const name = document.getElementById('custName').value || "Cash Customer";
+        const inv = document.getElementById('invNo').value;
+        const total = cart.reduce((sum, i) => sum + i.subtotal, 0);
+
+        document.getElementById('pdf-cust').innerText = name;
+        document.getElementById('pdf-inv').innerText = inv;
+        document.getElementById('pdf-date').innerText = new Date().toLocaleDateString();
+        document.getElementById('pdf-total').innerText = `?${total}`;
+        document.getElementById('pdf-status-badge').innerText = currentStatus;
+        document.getElementById('pdf-status-badge').className = 'badge ' + (currentStatus === 'PAID' ? 'badge-paid' : 'badge-due');
+
+        document.getElementById('pdf-items').innerHTML = cart.map(i => `
+            <tr>
+                <td style="padding:12px; border:1px solid #ddd;">${i.desc}</td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">${i.qty}</td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">?${i.rate}</td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">?${i.subtotal}</td>
+            </tr>
+        `).join('');
+
+        html2pdf().from(document.getElementById('pdf-template')).save().then(() => {
+            if(currentStatus === 'PAID') dailyHistory.cash += total;
+            else dailyHistory.credit += total;
+            dailyHistory.count++;
+            updateStats();
+            cart = []; renderCart(); closeInvoiceModal();
+        });
+    }
+
+    function sendWA() {
+        const total = cart.reduce((sum, i) => sum + i.subtotal, 0);
+        const msg = `*MILON MURI FACTORY*%0AItems: ${cart.length}%0A*TOTAL: ?${total}*%0A_Thank you!_`;
+        window.open(`https://api.whatsapp.com/send?text=${msg}`, '_blank');
+    }
+</script>
+
+</body>
+</html>
